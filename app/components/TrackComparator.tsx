@@ -9,6 +9,8 @@ const TRACKS: { kind: TrackKind; label: string; src: string; color: string; acce
   { kind: "vocal", label: "Vocal", src: "/audio/vocals.mp3", color: "from-fuchsia-500/40 to-fuchsia-500/10", accent: "bg-fuchsia-500" },
 ];
 
+const SPEED_OPTIONS = [0.75, 0.9, 1.0];
+
 function fmt(t: number) {
   if (!isFinite(t)) return "0:00";
   const m = Math.floor(t / 60);
@@ -21,11 +23,18 @@ export default function TrackComparator() {
   const vocalRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
+  // Web Audio graph
+  const acRef = useRef<AudioContext | null>(null);
+  const musicGainRef = useRef<GainNode | null>(null);
+  const vocalGainRef = useRef<GainNode | null>(null);
+  const masterGainRef = useRef<GainNode | null>(null);
+
   const [duration, setDuration] = useState(0);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [musicVol, setMusicVol] = useState(1);
-  const [vocalVol, setVocalVol] = useState(1);
+  const [musicVol, setMusicVol] = useState(0.85);
+  const [vocalVol, setVocalVol] = useState(0.85);
+  const [speed, setSpeed] = useState(0.9);
   const [musicPeaks, setMusicPeaks] = useState<number[] | null>(null);
   const [vocalPeaks, setVocalPeaks] = useState<number[] | null>(null);
 
@@ -71,15 +80,70 @@ export default function TrackComparator() {
     };
   }, []);
 
-  // Sync volumes
+  // Build Web Audio graph (lazily on first play to satisfy autoplay policies)
+  const ensureGraph = useCallback(() => {
+    if (acRef.current) return;
+    const m = musicRef.current;
+    const v = vocalRef.current;
+    if (!m || !v) return;
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ac = new Ctx();
+
+    const musicSrc = ac.createMediaElementSource(m);
+    const vocalSrc = ac.createMediaElementSource(v);
+    const musicGain = ac.createGain();
+    const vocalGain = ac.createGain();
+    const master = ac.createGain();
+
+    musicGain.gain.value = musicVol;
+    vocalGain.gain.value = vocalVol;
+    // Headroom: summing two full-scale signals clips. Pull the master back.
+    master.gain.value = 0.6;
+
+    musicSrc.connect(musicGain).connect(master);
+    vocalSrc.connect(vocalGain).connect(master);
+    master.connect(ac.destination);
+
+    acRef.current = ac;
+    musicGainRef.current = musicGain;
+    vocalGainRef.current = vocalGain;
+    masterGainRef.current = master;
+    // We control gain through the graph now; bypass the element volume.
+    m.volume = 1;
+    v.volume = 1;
+  }, [musicVol, vocalVol]);
+
+  // Apply volumes to the graph (or fall back to element.volume before graph exists)
   useEffect(() => {
-    if (musicRef.current) musicRef.current.volume = musicVol;
+    if (musicGainRef.current && acRef.current) {
+      musicGainRef.current.gain.setTargetAtTime(musicVol, acRef.current.currentTime, 0.01);
+    } else if (musicRef.current) {
+      musicRef.current.volume = musicVol;
+    }
   }, [musicVol]);
   useEffect(() => {
-    if (vocalRef.current) vocalRef.current.volume = vocalVol;
+    if (vocalGainRef.current && acRef.current) {
+      vocalGainRef.current.gain.setTargetAtTime(vocalVol, acRef.current.currentTime, 0.01);
+    } else if (vocalRef.current) {
+      vocalRef.current.volume = vocalVol;
+    }
   }, [vocalVol]);
 
-  // Loaded metadata
+  // Apply playback speed to both tracks; preserve pitch so slowed audio still sounds musical.
+  useEffect(() => {
+    const apply = (el: HTMLAudioElement | null) => {
+      if (!el) return;
+      type WithPitch = HTMLAudioElement & { preservesPitch?: boolean; mozPreservesPitch?: boolean; webkitPreservesPitch?: boolean };
+      const e = el as WithPitch;
+      e.preservesPitch = true;
+      e.mozPreservesPitch = true;
+      e.webkitPreservesPitch = true;
+      el.playbackRate = speed;
+    };
+    apply(musicRef.current);
+    apply(vocalRef.current);
+  }, [speed]);
+
   const onLoaded = () => {
     const m = musicRef.current;
     const v = vocalRef.current;
@@ -105,17 +169,20 @@ export default function TrackComparator() {
     const m = musicRef.current;
     const v = vocalRef.current;
     if (!m || !v) return;
+    ensureGraph();
+    if (acRef.current && acRef.current.state === "suspended") {
+      await acRef.current.resume();
+    }
     if (playing) {
       m.pause();
       v.pause();
       setPlaying(false);
     } else {
-      // Re-sync to music's current time
       v.currentTime = m.currentTime;
       await Promise.all([m.play(), v.play()]);
       setPlaying(true);
     }
-  }, [playing]);
+  }, [playing, ensureGraph]);
 
   const seek = useCallback((t: number) => {
     const clamped = Math.max(0, Math.min(duration || 0, t));
@@ -153,6 +220,21 @@ export default function TrackComparator() {
         >
           Restart
         </button>
+
+        <div className="flex items-center gap-1 ml-2 p-1 rounded-lg bg-neutral-900 border border-neutral-800">
+          {SPEED_OPTIONS.map((s) => (
+            <button
+              key={s}
+              onClick={() => setSpeed(s)}
+              className={`px-2.5 py-1 text-xs rounded-md transition-colors ${
+                speed === s ? "bg-pink-500/20 text-pink-200 border border-pink-500/40" : "text-neutral-400 hover:text-neutral-200"
+              }`}
+            >
+              {s === 1 ? "1×" : `${s}×`}
+            </button>
+          ))}
+        </div>
+
         <div className="ml-auto font-mono text-sm text-neutral-400 tabular-nums">
           {fmt(time)} <span className="text-neutral-600">/</span> {fmt(duration)}
         </div>
@@ -166,7 +248,6 @@ export default function TrackComparator() {
           const setVol = track.kind === "music" ? setMusicVol : setVocalVol;
           return (
             <div key={track.kind} className="flex items-stretch gap-4">
-              {/* Header / volume */}
               <div className="w-44 shrink-0 rounded-xl bg-neutral-900 border border-neutral-800 p-3 flex flex-col justify-between">
                 <div className="flex items-center gap-2">
                   <span className={`w-2.5 h-2.5 rounded-full ${track.accent}`} />
@@ -189,7 +270,6 @@ export default function TrackComparator() {
                 </div>
               </div>
 
-              {/* Waveform timeline */}
               <Timeline
                 peaks={peaks}
                 color={track.color}
@@ -203,7 +283,7 @@ export default function TrackComparator() {
       </div>
 
       <p className="mt-6 text-xs text-neutral-500">
-        Click anywhere on a track to scrub. Both tracks stay locked in sync — adjust each volume to isolate the backing track or the acapella.
+        Click anywhere on a track to scrub. Both tracks stay locked in sync. Slowed playback preserves pitch — perfect for nailing every note.
       </p>
     </div>
   );
@@ -238,14 +318,12 @@ function Timeline({
       onClick={handleClick}
       className={`flex-1 h-24 rounded-xl border border-neutral-800 bg-gradient-to-b ${color} relative overflow-hidden cursor-pointer select-none`}
     >
-      {/* Gridlines */}
       <div className="absolute inset-0 flex">
         {Array.from({ length: 16 }).map((_, i) => (
           <div key={i} className="flex-1 border-r border-white/5 last:border-r-0" />
         ))}
       </div>
 
-      {/* Waveform */}
       <div className="absolute inset-0 flex items-center px-2 gap-[1px]">
         {peaks
           ? peaks.map((p, i) => (
@@ -258,13 +336,11 @@ function Timeline({
           : <div className="w-full text-center text-xs text-neutral-500">Loading waveform…</div>}
       </div>
 
-      {/* Played overlay */}
       <div
         className={`absolute top-0 bottom-0 left-0 ${accent} opacity-25 pointer-events-none`}
         style={{ width: `${progress * 100}%` }}
       />
 
-      {/* Playhead */}
       <div
         className="absolute top-0 bottom-0 w-px bg-white pointer-events-none"
         style={{ left: `${progress * 100}%` }}
