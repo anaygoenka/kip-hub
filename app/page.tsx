@@ -8,7 +8,7 @@ export default function Home() {
           <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-pink-400 via-fuchsia-500 to-indigo-500 flex items-center justify-center font-bold">K</div>
           <div>
             <h1 className="text-xl font-semibold tracking-tight">KIP Hub</h1>
-            <p className="text-[10px] text-neutral-500 uppercase tracking-[0.2em]">Aashi · Matilde · Rose</p>
+            <p className="text-[10px] text-neutral-500 uppercase tracking-[0.2em]">Aashi · Matilde · Rose · Emilia</p>
           </div>
         </div>
         <span className="text-xs text-neutral-500 uppercase tracking-widest">Practice Studio</span>
@@ -20,16 +20,17 @@ export default function Home() {
           Trainee Mode · Slowed -10%
         </div>
         <h2 className="text-4xl md:text-5xl font-bold tracking-tight">
-          For Aashi, Matilde & Rose —
+          For Aashi, Matilde, Rose & Emilia —
           <span className="block text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-fuchsia-400 to-indigo-400">future K-pop stars.</span>
         </h2>
         <p className="mt-4 text-neutral-400 max-w-2xl">
-          Three ten-year-olds from India, Portugal and Korea, learning to sing in sync. Ride the backing track, layer in the acapella, and slow it down until every note locks in. Like GarageBand — but built for trainees.
+          Four ten-year-olds from India, Portugal, Korea, Jordan and Russia, learning to sing in sync. Ride the backing track, layer in the acapella, and slow it down until every note locks in. Like GarageBand — but built for trainees.
         </p>
         <div className="mt-5 flex flex-wrap gap-2 text-xs">
           <span className="px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-200">🇮🇳 Aashi</span>
           <span className="px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-200">🇵🇹 Matilde</span>
           <span className="px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-200">🇰🇷 Rose</span>
+          <span className="px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-200">🇯🇴🇷🇺 Emilia</span>
         </div>
       </section>
 
