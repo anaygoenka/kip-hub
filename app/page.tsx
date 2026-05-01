@@ -1,4 +1,4 @@
-import TrackComparator from "./components/TrackComparator";
+import PracticeRoom from "./components/PracticeRoom";
 
 export default function Home() {
   return (
@@ -35,7 +35,7 @@ export default function Home() {
       </section>
 
       <section className="max-w-6xl mx-auto px-6 pb-24">
-        <TrackComparator />
+        <PracticeRoom />
       </section>
     </main>
   );

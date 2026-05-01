@@ -18,7 +18,7 @@ function fmt(t: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export default function TrackComparator() {
+export default function TrackComparator({ onTime }: { onTime?: (t: number) => void } = {}) {
   const musicRef = useRef<HTMLAudioElement | null>(null);
   const vocalRef = useRef<HTMLAudioElement | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -156,7 +156,10 @@ export default function TrackComparator() {
   useEffect(() => {
     const tick = () => {
       const m = musicRef.current;
-      if (m) setTime(m.currentTime);
+      if (m) {
+        setTime(m.currentTime);
+        onTime?.(m.currentTime);
+      }
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
